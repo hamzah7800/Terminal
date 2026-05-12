@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Dev IDE</title>
+    <style>
+        /* CSS: Styling the Layout */
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1e1e1e; color: white; overflow: hidden; }
+        
+        header { height: 50px; background: #2d2d2d; display: flex; align-items: center; padding: 0 20px; gap: 10px; border-bottom: 1px solid #444; }
+        button { background: #007acc; color: white; border: none; padding: 8px 15px; cursor: pointer; border-radius: 3px; font-weight: bold; }
+        button:hover { background: #005a9e; }
+        button.run { background: #28a745; }
+
+        main { display: flex; height: calc(100vh - 50px); }
+
+        #editor-section { flex: 1; display: flex; flex-direction: column; border-right: 1px solid #444; }
+        textarea { flex: 1; background: #1e1e1e; color: #d4d4d4; border: none; padding: 15px; font-family: 'Courier New', monospace; font-size: 16px; outline: none; resize: none; }
+
+        #terminal-section { width: 30%; background: #000; display: flex; flex-direction: column; }
+        #terminal-output { flex: 1; padding: 10px; font-family: 'Courier New', monospace; font-size: 14px; overflow-y: auto; white-space: pre-wrap; color: #0f0; }
+        #terminal-input-row { display: flex; padding: 5px; background: #111; border-top: 1px solid #333; }
+        #terminal-input-row span { color: #0f0; padding-right: 5px; }
+        #terminal-input { background: transparent; border: none; color: white; flex: 1; outline: none; font-family: 'Courier New', monospace; }
+
+        #preview-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 100; }
+        #close-preview { position: absolute; top: 10px; right: 20px; background: red; }
+        iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <strong>JS-IDE</strong>
+    <button class="run" onclick="runCode()">▶ Run Code</button>
+    <button onclick="openFullscreen()">⛶ Fullscreen View</button>
+</header>
+
+<main>
+    <div id="editor-section">
+        <textarea id="code-editor" placeholder="<h1>Hello World</h1>
+<script>
+  console.log('App is running!');
+</script>"></textarea>
+    </div>
+
+    <div id="terminal-section">
+        <div id="terminal-output">WebIDE Terminal v1.0.0
+Type 'help' for commands.</div>
+        <div id="terminal-input-row">
+            <span>$</span>
+            <input type="text" id="terminal-input" autofocus>
+        </div>
+    </div>
+</main>
+
+<div id="preview-overlay">
+    <button id="close-preview" onclick="closeFullscreen()">Close Preview</button>
+    <iframe id="preview-frame"></iframe>
+</div>
+
+<script>
+    const editor = document.getElementById('code-editor');
+    const terminalOutput = document.getElementById('terminal-output');
+    const terminalInput = document.getElementById('terminal-input');
+    const previewFrame = document.getElementById('preview-frame');
+    const previewOverlay = document.getElementById('preview-overlay');
+
+    // 1. RUN CODE LOGIC
+    function runCode() {
+        const code = editor.value;
+        logToTerminal("Executing script...");
+        
+        // Injecting code into the iframe
+        const blob = new Blob([code], { type: 'text/html' });
+        previewFrame.src = URL.createObjectURL(blob);
+        
+        // Visual feedback in terminal
+        setTimeout(() => logToTerminal("Build successful."), 500);
+    }
+
+    // 2. FULLSCREEN LOGIC
+    function openFullscreen() {
+        previewOverlay.style.display = 'block';
+        runCode();
+    }
+
+    function closeFullscreen() {
+        previewOverlay.style.display = 'none';
+    }
+
+    // 3. TERMINAL EMULATOR LOGIC
+    function logToTerminal(text) {
+        terminalOutput.innerText += "\n" + text;
+        terminalOutput.scrollTop = terminalOutput.scrollHeight;
+    }
+
+    terminalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const cmd = terminalInput.value.trim().toLowerCase();
+            logToTerminal(`$ ${cmd}`);
+            handleCommand(cmd);
+            terminalInput.value = '';
+        }
+    });
+
+    function handleCommand(cmd) {
+        if (cmd === 'help') {
+            logToTerminal("Available: clear, node start, python --version, ls, help");
+        } else if (cmd === 'clear') {
+            terminalOutput.innerText = "Terminal cleared.";
+        } else if (cmd === 'node start' || cmd === 'npm start') {
+            logToTerminal("Starting local server at http://localhost:3000...");
+            runCode();
+        } else if (cmd.startsWith('python')) {
+            logToTerminal("Python 3.10.2 (Simulated Environment)");
+        } else if (cmd === 'ls') {
+            logToTerminal("index.html  style.css  script.js  package.json");
+        } else {
+            logToTerminal(`Command not found: ${cmd}. (Note: This is a static site; real installs are not possible on GitHub Pages).`);
+        }
+    }
+</script>
+
+</body>
+</html>
