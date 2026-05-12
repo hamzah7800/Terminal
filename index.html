@@ -2,214 +2,243 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebOS IDE</title>
+    <title>Pro Web IDE</title>
     <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
     <style>
-        :root { --bg: #1e1e1e; --sidebar: #252526; --text: #cccccc; --accent: #007acc; --border: #3c3c3c; }
+        :root { --bg: #1e1e1e; --sidebar: #252526; --text: #cccccc; --accent: #007acc; --border: #3c3c3c; --tab-inactive: #2d2d2d; }
         body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
         
-        /* Layout */
-        .container { display: flex; height: 100vh; flex-direction: column; }
-        header { height: 35px; background: #333; display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--border); gap: 10px; font-size: 12px; }
-        .main-view { display: flex; flex: 1; overflow: hidden; }
+        .container { display: flex; flex-direction: column; height: 100vh; }
+        header { height: 40px; background: #333; display: flex; align-items: center; padding: 0 15px; border-bottom: 1px solid var(--border); gap: 15px; }
         
-        /* Sidebar/File Explorer */
-        #sidebar { width: 200px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
-        .sidebar-header { padding: 10px; font-weight: bold; font-size: 11px; text-transform: uppercase; display: flex; justify-content: space-between; }
-        .file-list { flex: 1; overflow-y: auto; padding: 5px; }
-        .file-item { padding: 5px; cursor: pointer; border-radius: 3px; display: flex; align-items: center; gap: 5px; font-size: 13px; }
-        .file-item:hover { background: #37373d; }
-        .file-item.active { background: #37373d; color: white; }
-        .folder { font-weight: bold; color: #e8a87c; }
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+        
+        /* Sidebar */
+        #sidebar { width: 240px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        .sidebar-header { padding: 12px; font-size: 11px; font-weight: bold; display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); }
+        .file-list { flex: 1; overflow-y: auto; }
+        .file-item { padding: 6px 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+        .file-item:hover { background: #2a2d2e; }
+        .file-item .del-btn { color: #ff5f56; opacity: 0; font-weight: bold; }
+        .file-item:hover .del-btn { opacity: 1; }
+        .folder { color: #e8a87c; font-weight: bold; }
 
-        /* Editor & Preview */
-        #editor-area { flex: 1; display: flex; flex-direction: column; }
-        #tabs { display: flex; background: #2d2d2d; height: 35px; overflow-x: auto; }
-        .tab { padding: 8px 15px; border-right: 1px solid var(--border); cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 8px; }
-        .tab.active { background: var(--bg); border-top: 1px solid var(--accent); }
-        textarea { flex: 1; background: var(--bg); color: #9cdcfe; border: none; padding: 20px; font-family: 'Consolas', monospace; font-size: 14px; outline: none; resize: none; }
+        /* Editor & Tabs */
+        #workspace { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+        #tabs-bar { display: flex; background: #252526; height: 35px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+        .tab { padding: 0 15px; display: flex; align-items: center; gap: 8px; background: var(--tab-inactive); border-right: 1px solid var(--border); cursor: pointer; font-size: 12px; min-width: 80px; }
+        .tab.active { background: var(--bg); color: white; border-top: 1px solid var(--accent); }
+        .tab .close-tab { font-size: 14px; color: #888; }
+        .tab .close-tab:hover { color: white; }
+
+        #editor { flex: 1; background: var(--bg); color: #9cdcfe; border: none; padding: 15px; font-family: 'Consolas', 'Courier New', monospace; font-size: 14px; outline: none; resize: none; }
+
+        /* Preview Panel */
+        #preview-panel { width: 35%; background: white; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+        .panel-label { background: #333; color: white; padding: 5px 10px; font-size: 11px; }
+        iframe { flex: 1; border: none; background: white; }
 
         /* Terminal */
-        #terminal { height: 150px; background: black; border-top: 1px solid var(--border); padding: 10px; font-family: monospace; overflow-y: auto; }
-        .term-line { color: #00ff00; margin-bottom: 5px; font-size: 12px; }
-        #term-input-row { display: flex; gap: 5px; }
-        #term-input { background: transparent; border: none; color: white; flex: 1; outline: none; font-family: monospace; }
+        #terminal { height: 180px; background: black; border-top: 4px solid #333; padding: 10px; font-family: monospace; overflow-y: auto; }
+        #term-out { color: #00ff00; font-size: 12px; white-space: pre-wrap; }
+        .term-input-line { display: flex; gap: 8px; margin-top: 5px; }
+        #term-in { background: transparent; border: none; color: white; flex: 1; outline: none; font-family: monospace; }
 
-        /* Fullscreen Overlay */
-        #fs-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 1000; }
-        #close-fs { position: absolute; top: 10px; right: 10px; padding: 10px; background: #f44336; border: none; color: white; cursor: pointer; }
-        iframe { width: 100%; height: 100%; border: none; }
-
-        button.tool { background: none; border: none; color: white; cursor: pointer; font-size: 16px; }
-        button.run-btn { background: #28a745; border-radius: 3px; padding: 2px 10px; font-size: 12px; }
+        button { background: var(--accent); color: white; border: none; padding: 4px 12px; cursor: pointer; border-radius: 2px; font-size: 12px; }
+        button:hover { background: #0062a3; }
+        .secondary { background: #444; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <header>
-        <span style="flex:1"><strong>PROJECT_OS</strong></span>
-        <button class="run-btn" onclick="runProject()">▶ Run</button>
-        <button class="run-btn" style="background:#007acc" onclick="openFullscreen()">⛶ Fullscreen</button>
+        <strong>CURSOR_WEB</strong>
+        <button onclick="runProject()">▶ Run</button>
+        <button class="secondary" onclick="openFullscreen()">⛶ Fullscreen</button>
     </header>
 
-    <div class="main-view">
+    <div class="main-layout">
         <div id="sidebar">
             <div class="sidebar-header">
-                EXPLORER
-                <span>
-                    <button class="tool" onclick="createFile()" title="New File">+</button>
-                    <button class="tool" onclick="createFolder()" title="New Folder">📁</button>
-                </span>
+                FILES
+                <div>
+                    <button onclick="createNew('file')" style="padding: 0 5px;">+ File</button>
+                    <button onclick="createNew('folder')" style="padding: 0 5px;">+ Folder</button>
+                </div>
             </div>
             <div id="file-list" class="file-list"></div>
         </div>
 
-        <div id="editor-area">
-            <div id="tabs"></div>
-            <textarea id="code-editor" spellcheck="false" oninput="updateFileContent()"></textarea>
+        <div id="workspace">
+            <div id="tabs-bar"></div>
+            <textarea id="editor" spellcheck="false" oninput="saveContent()"></textarea>
+            
             <div id="terminal">
-                <div id="terminal-out">Starting Virtual Machine...<br>Python/JS Environment ready.</div>
-                <div id="term-input-row">
-                    <span>$</span>
-                    <input type="text" id="term-input">
+                <div id="term-out">Welcome to Web Terminal. Type 'help' for info.</div>
+                <div class="term-input-line">
+                    <span style="color:#00ff00">$</span>
+                    <input type="text" id="term-in" autofocus>
                 </div>
             </div>
+        </div>
+
+        <div id="preview-panel">
+            <div class="panel-label">LIVE PREVIEW</div>
+            <iframe id="live-frame"></iframe>
         </div>
     </div>
 </div>
 
-<div id="fs-overlay">
-    <button id="close-fs" onclick="closeFullscreen()">Exit</button>
-    <iframe id="preview"></iframe>
-</div>
-
 <script>
-    // --- FILE SYSTEM LOGIC ---
-    let files = JSON.parse(localStorage.getItem('files')) || [
-        { name: 'index.html', content: '<h1>Hello</h1>\n<script src="main.js"><\/script>', type: 'file' },
-        { name: 'main.js', content: 'console.log("Hello from JS");', type: 'file' },
-        { name: 'main.py', content: 'print("Hello from Python!")', type: 'file' }
+    // --- DATABASE / STATE ---
+    let files = JSON.parse(localStorage.getItem('web_ide_files')) || [
+        { id: 1, name: 'index.html', content: '<h1>Hello World</h1>\n<p>Edit main.js to see console logs.</p>\n<script src="main.js"><\/script>', type: 'file' },
+        { id: 2, name: 'main.js', content: 'console.log("App Started!");', type: 'file' }
     ];
-    let currentFile = files[0];
+    let openTabs = [1]; 
+    let activeFileId = 1;
     let pyodide;
 
-    function renderFiles() {
-        const list = document.getElementById('file-list');
-        list.innerHTML = '';
-        files.forEach((f, index) => {
+    const fileListEl = document.getElementById('file-list');
+    const tabsBarEl = document.getElementById('tabs-bar');
+    const editorEl = document.getElementById('editor');
+    const termOut = document.getElementById('term-out');
+    const liveFrame = document.getElementById('live-frame');
+
+    // --- FILE SYSTEM ---
+    function renderSidebar() {
+        fileListEl.innerHTML = '';
+        files.forEach(file => {
             const div = document.createElement('div');
-            div.className = `file-item ${f.type === 'folder' ? 'folder' : ''} ${f === currentFile ? 'active' : ''}`;
-            div.innerHTML = (f.type === 'folder' ? '📁 ' : '📄 ') + f.name;
-            div.onclick = () => selectFile(index);
-            list.appendChild(div);
+            div.className = `file-item ${file.type === 'folder' ? 'folder' : ''}`;
+            div.innerHTML = `
+                <span onclick="openFile(${file.id})">${file.type === 'folder' ? '📁' : '📄'} ${file.name}</span>
+                <span class="del-btn" onclick="deleteFile(${file.id})">×</span>
+            `;
+            fileListEl.appendChild(div);
         });
-        localStorage.setItem('files', JSON.stringify(files));
+        localStorage.setItem('web_ide_files', JSON.stringify(files));
     }
 
-    function selectFile(index) {
-        currentFile = files[index];
-        if (currentFile.type === 'file') {
-            document.getElementById('code-editor').value = currentFile.content;
-            renderTabs();
-        }
-        renderFiles();
+    function createNew(type) {
+        const name = prompt(`Enter ${type} name:`);
+        if (!name) return;
+        const newFile = { id: Date.now(), name, content: '', type };
+        files.push(newFile);
+        renderSidebar();
     }
 
-    function updateFileContent() {
-        currentFile.content = document.getElementById('code-editor').value;
-        localStorage.setItem('files', JSON.stringify(files));
+    function deleteFile(id) {
+        files = files.filter(f => f.id !== id);
+        openTabs = openTabs.filter(tid => tid !== id);
+        if (activeFileId === id) activeFileId = openTabs[0] || null;
+        renderSidebar();
+        renderTabs();
+        loadActiveFile();
     }
 
-    function createFile() {
-        const name = prompt("File name (e.g. game.js):");
-        if (name) {
-            files.push({ name, content: '', type: 'file' });
-            renderFiles();
-        }
+    // --- TAB SYSTEM ---
+    function openFile(id) {
+        const file = files.find(f => f.id === id);
+        if (!file || file.type === 'folder') return;
+        if (!openTabs.includes(id)) openTabs.push(id);
+        activeFileId = id;
+        renderTabs();
+        loadActiveFile();
     }
 
-    function createFolder() {
-        const name = prompt("Folder name:");
-        if (name) {
-            files.push({ name, content: null, type: 'folder' });
-            renderFiles();
-        }
+    function closeTab(e, id) {
+        e.stopPropagation();
+        openTabs = openTabs.filter(tid => tid !== id);
+        if (activeFileId === id) activeFileId = openTabs[openTabs.length - 1] || null;
+        renderTabs();
+        loadActiveFile();
     }
 
     function renderTabs() {
-        const tabs = document.getElementById('tabs');
-        tabs.innerHTML = `<div class="tab active">${currentFile.name}</div>`;
+        tabsBarEl.innerHTML = '';
+        openTabs.forEach(tid => {
+            const file = files.find(f => f.id === tid);
+            const tab = document.createElement('div');
+            tab.className = `tab ${activeFileId === tid ? 'active' : ''}`;
+            tab.innerHTML = `${file.name} <span class="close-tab" onclick="closeTab(event, ${tid})">×</span>`;
+            tab.onclick = () => { activeFileId = tid; renderTabs(); loadActiveFile(); };
+            tabsBarEl.appendChild(tab);
+        });
     }
 
-    // --- TERMINAL & RUN LOGIC ---
-    async function initPython() {
-        pyodide = await loadPyodide();
-        printTerm("Python Engine Loaded.");
-    }
-    initPython();
-
-    function printTerm(text) {
-        const out = document.getElementById('terminal-out');
-        out.innerHTML += `<div>${text}</div>`;
-        document.getElementById('terminal').scrollTop = 9999;
+    function loadActiveFile() {
+        const file = files.find(f => f.id === activeFileId);
+        editorEl.value = file ? file.content : '';
+        editorEl.disabled = !file;
     }
 
+    function saveContent() {
+        const file = files.find(f => f.id === activeFileId);
+        if (file) file.content = editorEl.value;
+        localStorage.setItem('web_ide_files', JSON.stringify(files));
+    }
+
+    // --- RUN & TERMINAL ---
     async function runProject() {
-        const ext = currentFile.name.split('.').pop();
-        printTerm(`> Running ${currentFile.name}...`);
+        const file = files.find(f => f.id === activeFileId);
+        if (!file) return;
+
+        printTerm(`Running ${file.name}...`);
         
-        if (ext === 'py') {
+        if (file.name.endsWith('.py')) {
+            if (!pyodide) {
+                printTerm("Loading Python engine...");
+                pyodide = await loadPyodide();
+            }
             try {
-                pyodide.runPython(`
-                    import sys, io
-                    sys.stdout = io.StringIO()
-                `);
-                await pyodide.runPythonAsync(currentFile.content);
+                pyodide.runPython(`import sys, io\nsys.stdout = io.StringIO()`);
+                await pyodide.runPythonAsync(file.content);
                 printTerm(pyodide.runPython("sys.stdout.getvalue()"));
-            } catch (e) { printTerm("PY ERROR: " + e); }
+            } catch (e) { printTerm("Error: " + e); }
         } else {
-            // Run HTML/JS in preview
-            const html = files.find(f => f.name === 'index.html')?.content || currentFile.content;
-            const blob = new Blob([html], { type: 'text/html' });
-            document.getElementById('preview').src = URL.createObjectURL(blob);
-            printTerm("Output sent to preview window.");
+            // For Web projects, find index.html or use current
+            let indexFile = files.find(f => f.name === 'index.html') || file;
+            let code = indexFile.content;
+            
+            // Basic link simulation: Replace <script src="main.js"> with actual content
+            files.forEach(f => {
+                if (f.name.endsWith('.js')) {
+                    code = code.replace(new RegExp(`<script src=["']${f.name}["']><\/script>`, 'g'), `<script>${f.content}<\/script>`);
+                }
+            });
+
+            const blob = new Blob([code], { type: 'text/html' });
+            liveFrame.src = URL.createObjectURL(blob);
         }
     }
 
-    document.getElementById('term-input').addEventListener('keypress', async (e) => {
-        if (e.key === 'Enter') {
-            const val = e.target.value;
-            printTerm(`<span style="color:white">$ ${val}</span>`);
-            e.target.value = '';
+    function printTerm(msg) {
+        termOut.innerText += `\n${msg}`;
+        document.getElementById('terminal').scrollTop = 9999;
+    }
 
-            if (val.startsWith('pip install')) {
-                printTerm("Downloading from PyPi...");
-                await pyodide.loadPackage(val.split(' ')[2]);
-                printTerm("Package installed successfully.");
-            } else if (val === 'ls') {
-                printTerm(files.map(f => f.name).join('  '));
-            } else if (val === 'clear') {
-                document.getElementById('terminal-out').innerHTML = '';
-            } else {
-                printTerm("Command not found (try: ls, pip install, clear)");
-            }
+    document.getElementById('term-in').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const cmd = e.target.value.trim();
+            printTerm(`$ ${cmd}`);
+            e.target.value = '';
+            if (cmd === 'ls') printTerm(files.map(f => f.name).join('  '));
+            else if (cmd === 'clear') termOut.innerText = '';
+            else if (cmd === 'help') printTerm("Commands: ls, clear, help. Press Run for code.");
+            else printTerm(`Command not found: ${cmd}`);
         }
     });
 
     function openFullscreen() {
-        document.getElementById('fs-overlay').style.display = 'block';
-        runProject();
-    }
-
-    function closeFullscreen() {
-        document.getElementById('fs-overlay').style.display = 'none';
+        window.open(liveFrame.src, '_blank');
     }
 
     // Init
-    renderFiles();
-    selectFile(0);
+    renderSidebar();
+    renderTabs();
+    loadActiveFile();
 </script>
 </body>
 </html>
